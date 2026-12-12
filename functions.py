@@ -1,6 +1,7 @@
 import sympy as sp
 import numpy as np
 import matplotlib.pyplot as plt
+from scipy.integrate import trapezoid
 
 # =================================
 #
@@ -167,6 +168,12 @@ def radian_to_degree(angle_rad: float):
 
 def rpm_to_radians_p_per_s(rpm):
     return 2 * pi * rpm / 60
+
+def celsius_to_kelvin(celsius):
+    return celsius + 273.15
+
+def kelvin_to_celsius(kelvin):
+    return kelvin - 273.15
 
 # =================================
 #
@@ -723,7 +730,113 @@ def thermal_conductivity(rate_of_transfer = None, thermal_conductivity = None, a
     unknowns = [var for var in (P, k, A, Th, Tc, d) if var not in substitutions]
 
     return sp.solve(eq, unknowns)
+
+def ideal_gas_law(pressure = None, volume = None, amount_molecyles = None, amount_mol = None, temperature = None, internal_energy = None):
+    p, V, N, n, t, E_int = sp.symbols('p V N n t E_int')
+            
+    eq1 = sp.Eq(p * V, N * boltzmann * t)
+    eq2 = sp.Eq(p * V, n * gas_constant * t)
+    eq3 = sp.Eq(E_int, 3/2 * N * boltzmann * t)
+
+    substitutions = {
+            p: pressure,
+            V: volume,
+            N: amount_molecyles,
+            n: amount_mol,
+            t: temperature,
+            E_int: internal_energy
+            }
     
+    substitutions = {k: v for k, v in substitutions.items() if v is not None}
+
+    eq1 = eq1.subs(substitutions)
+    eq2 = eq2.subs(substitutions)
+    eq3 = eq3.subs(substitutions)
+
+    unknowns = [var for var in (p, V, N, n, t, E_int) if var not in substitutions]
+
+    return {str(k): v for k, v in sp.solve((eq1, eq2, eq3), unknowns).items()}
+
+def van_der_waals(pressure = None, volume = None, amount_molecyles = None, a = None, b = None, temperature = None):
+    p, V, a_x, b_x, N, t = sp.symbols('p V a b N t')
+            
+    eq1 = sp.Eq((p + a_x(N/V)**2) * (V - N*b_x), N * boltzmann * t)
+
+    substitutions = {
+            p: pressure,
+            V: volume,
+            N: amount_molecyles,
+            a_x: a,
+            b_x: b,
+            t: temperature
+            }
+    
+    substitutions = {k: v for k, v in substitutions.items() if v is not None}
+
+    eq1 = eq1.subs(substitutions)
+
+    unknowns = [var for var in (p, V, N, a_x, b_x, t) if var not in substitutions]
+
+    return sp.solve(eq1, unknowns)
+
+def molecyle_speed(v_root_mean_squared = None, v_most_probable = None, v_average = None, temperature = None, mass = None, molar_mass = None):
+    v_rms, v_mp, v_avg, t, m, M = sp.symbols('v_rms v_mp v_avg t m M')
+                
+    eq1 = sp.Eq(v_rms, sp.sqrt((3 * boltzmann * t)/m))
+    eq2 = sp.Eq(v_rms, sp.sqrt((3 * gas_constant * t)/M))
+    eq3 = sp.Eq(v_mp, sp.sqrt((2 * boltzmann * t)/m))
+    eq4 = sp.Eq(v_avg, sp.sqrt((8 * boltzmann * t)/(m * sp.pi)))
+
+    substitutions = {
+            v_rms: v_root_mean_squared,
+            v_mp: v_most_probable,
+            v_avg: v_average,
+            t: temperature,
+            m: mass,
+            M: molar_mass
+            }
+    
+    substitutions = {k: v for k, v in substitutions.items() if v is not None}
+
+    eq1 = eq1.subs(substitutions)
+    eq2 = eq2.subs(substitutions)
+    eq3 = eq3.subs(substitutions)
+    eq4 = eq4.subs(substitutions)
+
+    unknowns = [var for var in (v_rms, v_mp, v_avg, t, m, M) if var not in substitutions]
+
+    return {str(k): v for k, v in sp.solve((eq1, eq2, eq3, eq4), unknowns).items()}
+
+def molar_heat_constant_volume(heat = None, mol = None, heat_capacity = None, temp_change = None, degrees_of_freedom = None):
+    Q, n, C, dT, d = sp.symbols('Q n C dT d')
+                    
+    eq1 = sp.Eq(Q, n * C * dT)
+    eq2 = sp.Eq(C, d / 2 * gas_constant)
+
+    substitutions = {
+            Q: heat,
+            n: mol,
+            C: heat_capacity,
+            dT: temp_change,
+            d: degrees_of_freedom,
+            }
+    
+    substitutions = {k: v for k, v in substitutions.items() if v is not None}
+
+    eq1 = eq1.subs(substitutions)
+    eq2 = eq2.subs(substitutions)
+
+    unknowns = [var for var in (Q, n, C, dT, d) if var not in substitutions]
+
+    return {str(k): v for k, v in sp.solve((eq1, eq2), unknowns).items()}
+
+def finds_speeds(temp, min_speed, max_speed, molar_mass):
+    v = np.linspace(min_speed, max_speed, 1000)
+    m = molar_mass / Avogadros_number
+    f = (4 / np.sqrt(np.pi)) * (m / (2*boltzmann*temp))**1.5 * v**2 * np.exp(-m * v**2 / (2*boltzmann*temp))
+    frac = trapezoid(f,v)
+    return frac
+
 # =================================
 #
 #   OTHER
