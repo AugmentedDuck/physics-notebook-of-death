@@ -2,6 +2,8 @@ import sympy as sp
 import numpy as np
 import matplotlib.pyplot as plt
 from scipy.integrate import trapezoid
+from scipy.optimize import curve_fit
+import uncertainties as unc
 
 # =================================
 #
@@ -837,6 +839,46 @@ def finds_speeds(temp, min_speed, max_speed, molar_mass):
     frac = trapezoid(f,v)
     return frac
 
+def quasi_static_process_graph_linear(point_1_pressure = None, point_1_volume = None, point_2_pressure = None, point_2_volume = None, work = None):
+    W, V1, V2, P1, P2, V = sp.symbols('W V1 V2 P1 P2 V')
+            
+    eq1 = sp.Eq(W, sp.Integral(P1 + (P2 - P1) / (V2 - V1) * (V - V1), (V, V1, V2)))
+
+    substitutions = {
+            W: work,
+            V1: point_1_volume,
+            P1: point_1_pressure,
+            V2: point_2_volume,
+            P2: point_2_pressure,
+            }
+    
+    substitutions = {k: v for k, v in substitutions.items() if v is not None}
+
+    eq1 = eq1.subs(substitutions)
+
+    unknowns = [var for var in (W, V1, V2, P1, P2) if var not in substitutions]
+    eq1 = eq1.doit()
+    return sp.solve(eq1, unknowns) 
+
+def first_law_of_thermodynamics(energy = None, heat = None, work = None):
+    E, Q, W = sp.symbols('E Q W')
+                
+    eq1 = sp.Eq(E, Q - W)
+
+    substitutions = {
+            W: work,
+            E: energy,
+            Q: heat,
+            }
+    
+    substitutions = {k: v for k, v in substitutions.items() if v is not None}
+
+    eq1 = eq1.subs(substitutions)
+
+    unknowns = [var for var in (W, E, Q) if var not in substitutions]
+    return sp.solve(eq1, unknowns) 
+
+
 # =================================
 #
 #   OTHER
@@ -854,3 +896,20 @@ def min_force_from_m_cof_angle(mass, coefficient_of_friction, angle, gravity = g
     forceOfGravity = force_of_gravity(mass, gravity)
 
     return friction_force_from_fn_cof(forceOfGravity, coefficient_of_friction) / (sp.cos(degree_to_radians(angle)) + coefficient_of_friction * sp.sin(degree_to_radians(angle)))
+
+def plot_and_optimize_polynomial(x, y, x_title = "", y_title = ""):
+    def f(V,k,gamma):
+        return k*V**-gamma
+
+    param, cov = curve_fit(f,x,y)
+    gamma = unc.ufloat(param[1], np.sqrt(np.diag(cov)[1]))
+    k = unc.ufloat(param[0], np.sqrt(np.diag(cov)[1]))
+    print("P(V) = (", k, ") * V**-({})".format(gamma))
+    
+    plt.figure()
+    plt.xlabel(x_title)
+    plt.ylabel(y_title)
+    plt.plot(x,y,"+")
+    vvals = np.linspace(x[0], x[-1], 100)
+    plt.plot(vvals, f(vvals, *param), "--")
+    plt.show()
