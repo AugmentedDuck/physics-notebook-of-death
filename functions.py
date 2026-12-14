@@ -878,7 +878,143 @@ def first_law_of_thermodynamics(energy = None, heat = None, work = None):
     unknowns = [var for var in (W, E, Q) if var not in substitutions]
     return sp.solve(eq1, unknowns) 
 
+def ideal_gas_isobar(temp1 = None, volume1 = None, temp2 = None, volume2 = None):
+    T1, V1, T2, V2 = sp.symbols('T1 V1 T2 V2')
+                    
+    eq1 = sp.Eq(T1 / V1, T2 / V2)
 
+    substitutions = {
+            T1: temp1,
+            T2: temp2,
+            V1: volume1,
+            V2: volume2,
+            }
+    
+    substitutions = {k: v for k, v in substitutions.items() if v is not None}
+
+    eq1 = eq1.subs(substitutions)
+
+    unknowns = [var for var in (T1, V1, T2, V2) if var not in substitutions]
+    return sp.solve(eq1, unknowns) 
+
+def motor_effeciency(efficiency = None, work = None, heat_hot = None, heat_cold = None, temp_hot = None, temp_cold = None):
+    e, W, QH, QC, TH, TC = sp.symbols('e W QH QC TH TC')
+                    
+    eq1 = sp.Eq(e, W / QH)
+    eq2 = sp.Eq(W / QH, (QH - QC) / QH)
+    eq3 = sp.Eq(e, 1 - TC / TH)
+
+    substitutions = {
+            e: efficiency,
+            W: work,
+            QH: heat_hot,
+            QC: heat_cold,
+            TH: temp_hot,
+            TC: temp_cold
+            }
+    
+    substitutions = {k: v for k, v in substitutions.items() if v is not None}
+
+    eq1 = eq1.subs(substitutions)
+    eq2 = eq2.subs(substitutions)
+    eq3 = eq3.subs(substitutions)
+
+    unknowns = [var for var in (e, W, QH, QC, TH, TC) if var not in substitutions]
+    try:
+        return {str(k): v for k, v in sp.solve((eq1, eq2, eq3), unknowns).items()}
+    except:
+        return sp.solve((eq1, eq2, eq3), unknowns)
+
+def cooler_coefficient_of_performance(coefficent_of_performance = None, heat_hot = None, heat_cold = None, work = None):
+    KR, W, QH, QC = sp.symbols('e W QH QC')
+                        
+    eq1 = sp.Eq(KR, - QC / W)
+    eq2 = sp.Eq(KR, - QC / (QC - QH))
+
+    substitutions = {
+            KR: coefficent_of_performance,
+            W: work,
+            QH: heat_hot,
+            QC: heat_cold,
+            }
+    
+    substitutions = {k: v for k, v in substitutions.items() if v is not None}
+
+    eq1 = eq1.subs(substitutions)
+    eq2 = eq2.subs(substitutions)
+
+    unknowns = [var for var in (KR, W, QH, QC) if var not in substitutions]
+    try:
+        return {str(k): v for k, v in sp.solve((eq1, eq2), unknowns).items()}
+    except:
+        return sp.solve((eq1, eq2), unknowns)
+
+def heat_pump_coefficient_of_performance(coefficent_of_performance = None, heat_hot = None, heat_cold = None, work = None, temp_hot = None, temp_cold = None):
+    COP, W, QH, QC, TH, TC = sp.symbols('COP W QH QC TH TC')
+                        
+    eq1 = sp.Eq(COP, QH / W)
+    eq2 = sp.Eq(COP, QH / (QC + QH))
+    eq3 = sp.Eq(COP, TH / (TH - TC))
+
+    substitutions = {
+            COP: coefficent_of_performance,
+            QH: heat_hot,
+            QC: heat_cold,
+            W: work,
+            TH: temp_hot,
+            TC: temp_cold
+            }
+    
+    substitutions = {k: v for k, v in substitutions.items() if v is not None}
+
+    eq1 = eq1.subs(substitutions)
+    eq2 = eq2.subs(substitutions)
+    eq3 = eq3.subs(substitutions)
+
+    unknowns = [var for var in (COP, QH, QC, W, TH, TC) if var not in substitutions]
+    try:
+        return {str(k): v for k, v in sp.solve((eq1, eq2, eq3), unknowns).items()}
+    except:
+        return sp.solve((eq1, eq2, eq3), unknowns)
+
+
+def entropy_isothermal(entropy = None, heat = None, temp = None):
+    dS, Q, T = sp.symbols('dS Q T')
+                        
+    eq1 = sp.Eq(dS, Q / T)
+
+    substitutions = {
+            dS: entropy,
+            Q: heat,
+            T: temp,
+            }
+    
+    substitutions = {k: v for k, v in substitutions.items() if v is not None}
+
+    eq1 = eq1.subs(substitutions)
+
+    unknowns = [var for var in (dS, Q, T) if var not in substitutions]
+    return sp.solve(eq1, unknowns) 
+
+def entropy_heat_mass(entropy = None, mass = None, specific_heat = None, temp_start = None, temp_end = None):
+    dS, m, c, Tf, Ti = sp.symbols('dS m c Tf Ti')
+                            
+    eq1 = sp.Eq(dS, m * c * sp.log(Tf / Ti))
+
+    substitutions = {
+            dS: entropy,
+            m: mass,
+            c: specific_heat,
+            Tf: temp_end,
+            Ti: temp_start,
+            }
+    
+    substitutions = {k: v for k, v in substitutions.items() if v is not None}
+
+    eq1 = eq1.subs(substitutions)
+
+    unknowns = [var for var in (dS, m, c, Tf, Ti) if var not in substitutions]
+    return sp.solve(eq1, unknowns) 
 # =================================
 #
 #   OTHER
