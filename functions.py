@@ -17,6 +17,11 @@ gas_constant = 8.314
 boltzmann = 1.381 * 10**-23
 Avogadros_number = 6.022 * 10**23
 stefan_boltzmann = 5.67 * 10 **-8
+elementary_charge = 1.602 * 10**-19
+vacuum_permittivity = 8.854 * 10**-12
+vacuum_permeability = 1.257 * 10**-6
+coulomb_constant = 8.998 * 10**9
+speed_of_light = 2.998 * 10**8
 
 thermal_expasion_alpha_dict =  {
     "aluminum": 25 * 10**-6,
@@ -1015,6 +1020,75 @@ def entropy_heat_mass(entropy = None, mass = None, specific_heat = None, temp_st
 
     unknowns = [var for var in (dS, m, c, Tf, Ti) if var not in substitutions]
     return sp.solve(eq1, unknowns) 
+
+# =================================
+#
+#   ELECTROMAGNETISM
+#
+# =================================
+
+def coulombs_law(force = None, charge1 = None, charge2 = None, distance = None):
+    F, q1, q2, r = sp.symbols('F q1 q2 r')
+                            
+    eq1 = sp.Eq(F, 1 / (4 * pi * vacuum_permittivity) * (q1 * q2) / (r**2))
+
+    substitutions = {
+            F: force,
+            q1: charge1,
+            q2: charge2,
+            r: distance
+            }
+    
+    substitutions = {k: v for k, v in substitutions.items() if v is not None}
+
+    eq1 = eq1.subs(substitutions)
+
+    unknowns = [var for var in (F, q1, q2, r) if var not in substitutions]
+    return sp.solve(eq1, unknowns)
+
+def force_em(force = None, distance = None, charge = None, electric_field = None, work = None):
+    F, d, q, E, W = sp.symbols('F d q E W')
+                        
+    eq1 = sp.Eq(W, F * d)
+    eq2 = sp.Eq(F, E * q)
+
+    substitutions = {
+            F: force,
+            d: distance,
+            q: charge,
+            E: electric_field,
+            W: work
+            }
+    
+    substitutions = {k: v for k, v in substitutions.items() if v is not None}
+
+    eq1 = eq1.subs(substitutions)
+    eq2 = eq2.subs(substitutions)
+
+    unknowns = [var for var in (F, d, q, E, W) if var not in substitutions]
+    try:
+        return {str(k): v for k, v in sp.solve((eq1, eq2), unknowns).items()}
+    except:
+        return sp.solve((eq1, eq2), unknowns)
+
+def electro_potential_energy(energy = None, charge1 = None, charge2 = None, distance = None):
+    U, q1, q2, r = sp.symbols('U q1 q2 r')
+                            
+    eq1 = sp.Eq(U, 1 / (4 * pi * vacuum_permittivity) * (q1 * q2) / (r))
+
+    substitutions = {
+            U: energy,
+            q1: charge1,
+            q2: charge2,
+            r: distance
+            }
+    
+    substitutions = {k: v for k, v in substitutions.items() if v is not None}
+
+    eq1 = eq1.subs(substitutions)
+
+    unknowns = [var for var in (U, q1, q2, r) if var not in substitutions]
+    return sp.solve(eq1, unknowns)
 # =================================
 #
 #   OTHER
