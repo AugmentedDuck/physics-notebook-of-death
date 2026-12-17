@@ -22,6 +22,7 @@ vacuum_permittivity = 8.854 * 10**-12
 vacuum_permeability = 1.257 * 10**-6
 coulomb_constant = 8.998 * 10**9
 speed_of_light = 2.998 * 10**8
+electron_mass = 9.11 * 10**-31
 
 thermal_expasion_alpha_dict =  {
     "aluminum": 25 * 10**-6,
@@ -1089,6 +1090,42 @@ def electro_potential_energy(energy = None, charge1 = None, charge2 = None, dist
 
     unknowns = [var for var in (U, q1, q2, r) if var not in substitutions]
     return sp.solve(eq1, unknowns)
+
+def electric_field(field = None, charge = None, distance = None):
+    E, q, r = sp.symbols('E q r')
+                                
+    eq1 = sp.Eq(E, 1 / (4 * pi * vacuum_permittivity) * (q) / (r**2))
+
+    substitutions = {
+            E: field,
+            q: charge,
+            r: distance
+            }
+    
+    substitutions = {k: v for k, v in substitutions.items() if v is not None}
+
+    eq1 = eq1.subs(substitutions)
+
+    unknowns = [var for var in (E,q,r) if var not in substitutions]
+    return sp.solve(eq1, unknowns)
+
+def field_of_infinite_plane(field = None, charge_density = None):
+    E, sigma = sp.symbols('E sigma')
+                                    
+    eq1 = sp.Eq(E, sigma / (2 * vacuum_permittivity))
+
+    substitutions = {
+            E: field,
+            sigma: charge_density
+            }
+    
+    substitutions = {k: v for k, v in substitutions.items() if v is not None}
+
+    eq1 = eq1.subs(substitutions)
+
+    unknowns = [var for var in (E,sigma) if var not in substitutions]
+    return sp.solve(eq1, unknowns)
+
 # =================================
 #
 #   OTHER
