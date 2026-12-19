@@ -385,5 +385,3 @@ add("K = U", "assumption", "energy conservation")
 add("K = W", "assumption", "work-energy theorem")
 add("Fn = Fg", "assumption", "flat surface")
 add("y = h", "assumption", "different heights are the same")
-
-print(solve("t", h=1.6, v0=4.2))
