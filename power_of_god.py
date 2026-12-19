@@ -12,12 +12,18 @@ y|height|m
 y0|initial height|m
 dx|displacement|m
 v|velocity|m/s
+vx|horizontal velocity|m/s
+vy|vertical velocity|m/s
 dv|velocity change|m/s
 v0|initial velocity|m/s
 v0x|initial velocity x|m/s
 v0y|initial velocity y|m/s
 v1|velocity 1|m/s
 v2|velocity 2|m/s
+u1|initial velocity 1 before collision|m/s
+u2|initial velocity 2 before collision|m/s
+vf1|final velocity 1 after collision|m/s
+vf2|final velocity 2 after collision|m/s
 v_avg|average velocity|m/s
 vf|final velocity after collision|m/s
 a|acceleration|m/s**2
@@ -27,26 +33,36 @@ t0|initial time|s
 Tp|period|s
 r|radius|m
 Rng|projectile range|m
-h|height|m
-d|distance/thickness|m
+d|distance or thickness|m
 theta|angle (plain numbers = degrees)|rad
 m|mass|kg
 m1|mass 1|kg
 m2|mass 2|kg
 F|force|N
+Fnet|net force|N
 Fg|gravity force|N
 Fn|normal force|N
 Ff|friction force|N
+Fc|centripetal force|N
+a_c|centripetal acceleration|m/s**2
+a_t|tangential acceleration|m/s**2
 omega0|natural angular frequency|rad/s
 mu|coefficient of friction|dimensionless
 k|spring constant|N/m
-a_c|centripetal acceleration|m/s**2
-Fc|centripetal force|N
-a_t|tangential acceleration|m/s**2
 K|kinetic energy|J
+K0|initial kinetic energy|J
+K1|kinetic energy 1|J
+K2|kinetic energy 2|J
 U|potential energy|J
+U0|initial potential energy|J
+U1|potential energy 1|J
+U2|potential energy 2|J
+E|total mechanical energy|J
 W|work|J
 P|power|W
+p_mom|linear momentum|kg*m/s
+J|impulse|N*s
+e_rest|coefficient of restitution|dimensionless
 I|moment of inertia|kg*m**2
 Icm|moment of inertia about centre of mass|kg*m**2
 tau|torque|N*m
@@ -58,22 +74,33 @@ L0|initial length|m
 dL|length change|m
 alpha_T|linear thermal expansion coefficient|1/K
 Q|heat|J
-c|specific heat|J/(kg*K)
+Qh|heat of hot reservoir|J
+Qc|heat of cold reservoir|J
+c|specific heat capacity|J/(kg*K)
 dT|temperature change|K
 Lv|latent heat|J/kg
 kc|thermal conductivity|W/(m*K)
+n|amount of substance|mol
 A|area|m**2
-n|amount of gas|mol
 p|pressure|Pa
+p0|initial pressure|Pa
+p1|pressure of 1|Pa
+p2|pressure of 2|Pa
 V|volume|m**3
+V0|initial volume|m**3
+V1|volume of 1|m**3
+V2|volume of 2|m**3
 T|temperature (plain numbers = K)|K
+T0|initial temperature|K
+T1|temperature of 1|K
+T2|temperature of 2|K
 M|molar mass|kg/mol
 v_rms|rms molecule speed|m/s
 dof|degrees of freedom|dimensionless
 q|charge|C
 q1|charge 1|C
 q2|charge 2|C
-E|electric field|N/C
+E_field|electric field|N/C
 rho|density|kg/m**3
 f|frequency|Hz
 S|entropy|J/K
@@ -84,21 +111,19 @@ Tc|cold reservoir temperature|K
 Cv|molar heat capacity at constant volume|J/(mol*K)
 Cp|molar heat capacity at constant pressure|J/(mol*K)
 dU|internal energy change|J
-p0|initial pressure|Pa
-p1|pressure of 1|Pa
-p2|pressure of 2|Pa
-V0|initial volume|m**3
-V1|volume of 1|m**3
-V2|volume of 2|m**3
-Qh|heat of hot side|J
-Qc|heat of cold side|J
-W|work|J
+h|height|m
 """
 
 SYM = {n: (d, u) for n, d, u in (l.split("|") for l in _SYM.strip().splitlines())}
 ANGLES = {"theta"}
 
-CONST = {"g": 9.81, "R": 8.314, "eps0": 8.854e-12, "e": 1.602 * 10**-19}
+CONST = {
+    "g": 9.81,
+    "G": 6.67430e-11,
+    "R": 8.314, 
+    "eps0": 8.854e-12, 
+    "e": 1.602 * 10**-19
+    }
 NS = {n: sp.Symbol(n) for n in SYM} | CONST
 
 def convert(value, unit_from, unit_to):
@@ -219,105 +244,87 @@ def symbols():
     for n, (d, u) in SYM.items():
         print(f"{n:<8}{d:<45}{u}")
 
-# kinematics
+# Kinematics (1D & constant acceleration)
 add("v = dx / dt", "kinematics", "1D", "velocity")
-add("v = v0 + a*t", "kinematics", "1D")
-add("x = x0 + v0*t + a*t**2/2", "kinematics", "1D")
-add("v**2 = v0**2 + 2*a*(x - x0)", "kinematics", "1D")
-add("dx = x - x0", "kinematics", "1D")
-add("dv = v - v0", "kinematics", "1D")
-add("dt = t - t0", "kinematics", "1D")
+add("v = v0 + a*t", "kinematics", "1D", "constant acceleration")
+add("x = x0 + v0*t + a*t**2/2", "kinematics", "1D", "constant acceleration")
+add("v**2 = v0**2 + 2*a*(x - x0)", "kinematics", "1D", "constant acceleration")
+add("dx = x - x0", "kinematics", "1D", "displacement")
+add("dv = v - v0", "kinematics", "1D", "velocity change")
+add("dt = t - t0", "kinematics", "1D", "time interval")
 add("dx = v*t", "kinematics", "constant velocity")
 add("dx = v_avg*t", "kinematics", "average velocity")
-add("a = dv/dt", "kinematics", "average velocity")
-add("a = (v - v0)/dt", "kinematics", "acceleration")
+add("a = dv/dt", "kinematics", "acceleration")
+add("a = (v - v0)/dt", "kinematics", "acceleration", "constant acceleration")
 add("x = x0 + v_avg*dt", "kinematics", "average velocity")
 add("v_avg = (v0 + v)/2", "kinematics", "constant acceleration")
 add("v = v0 + a*dt", "kinematics", "constant acceleration")
 add("x = x0 + v0*dt + a*dt**2/2", "kinematics", "constant acceleration")
+add("v = v1 - v2", "kinematics", "relative velocity", "1D")
+add("dx = (v1 - v2)*t", "kinematics", "relative motion", "1D")
 
-# Free fall
+# Free fall & projectile motion
 add("v = v0 + g*dt", "kinematics", "free fall", "vertical")
-add("y = y0 + v0y*dt - g*dt**2/2", "kinematics", "projectile", "vertical")
-add("v**2 = v0**2 + 2*g*(y0-y)", "kinematics", "free fall")
-
-# projectile
-add("Rng = 2 * v0x * v0y / g", "kinematics", "projectile", "2D")
-add("y = x*tan(theta) - g*x**2/(2*v0**2*cos(theta)**2)", "kinematics", "projectile", "2D")
-add("t = (v0y * sqrt(v0y**2 + 2*g*y))/g", "kinematics", "projectile", "2D", "time in air")
-add("h = y0 + v0y**2 / (2*g)", "kinematics", "projectile", "2D", "max height")
-add("v0y**2 = v0**2+sin(theta)**2")
-add("2 * v0y * v0x = v0**2 * sin(2 * theta)**2")
+add("v**2 = v0**2 + 2*g*(y0 - y)", "kinematics", "free fall", "vertical")
 add("v0x = v0*cos(theta)", "kinematics", "projectile", "2D")
 add("v0y = v0*sin(theta)", "kinematics", "projectile", "2D")
 add("vx = v0x", "kinematics", "projectile", "horizontal")
 add("vy = v0y - g*t", "kinematics", "projectile", "vertical")
 add("x = x0 + v0x*t", "kinematics", "projectile", "horizontal")
-add("y = y0 + v0y*t - g*t**2/2", "kinematics", "projectile")
-add("Rng = v0**2*sin(2*theta)/g", "kinematics", "projectile", "range", "same launch and landing height")
-add("h = v0y**2/(2*g)", "kinematics", "projectile", "maximum height above launch")
-add("v = v1 - v2", "kinematics", "relative velocity", "1D")
-add("dx = (v1-v2)*t", "kinematics", "relative motion", "1D")
+add("y = y0 + v0y*t - g*t**2/2", "kinematics", "projectile", "vertical")
+add("y = y0 + x*tan(theta) - g*x**2/(2*v0**2*cos(theta)**2)", "kinematics", "projectile", "2D", "trajectory")
+add("Rng = v0**2*sin(2*theta)/g", "kinematics", "projectile", "range", "level ground")
+add("Rng = 2*v0x*v0y/g", "kinematics", "projectile", "range", "level ground")
 
-# circular
+# Circular motion & angular kinematics
 add("a_c = v**2/r", "circular", "centripetal acceleration")
-add("v = 2*pi*r/Tp", "circular")
-add("a_c = a_t**2*t**2/r", "circular", "tangential acceleration", "centripetal acceleration")
-add("a = sqrt(a_c**2 + a_t**2)")
-add("a_t = alpha * r")
-add("t = 2*pi / omega")
-add("omega = 2*pi/Tp", "circular", "angular velocity")
-add("omega = 2*pi*f", "circular", "angular velocity", "frequency")
-add("v = omega*r", "circular", "tangential velocity")
 add("a_c = omega**2*r", "circular", "centripetal acceleration")
+add("v = omega*r", "circular", "tangential velocity")
+add("v = 2*pi*r/Tp", "circular", "period")
+add("omega = 2*pi/Tp", "circular", "angular velocity", "period")
+add("omega = 2*pi*f", "circular", "angular velocity", "frequency")
+add("Tp = 1/f", "circular", "period", "frequency")
+add("a_t = alpha*r", "circular", "tangential acceleration")
+add("a_t = dv/dt", "circular", "tangential acceleration")
+add("a = sqrt(a_c**2 + a_t**2)", "circular", "total acceleration")
 add("Fc = m*v**2/r", "circular", "centripetal force")
 add("Fc = m*omega**2*r", "circular", "centripetal force")
-add("a_t = dv/dt", "circular", "tangential acceleration")
-# Angular kinematics
+
 add("omega = omega0 + alpha*dt", "rotation", "kinematics")
 add("theta = omega0*dt + alpha*dt**2/2", "rotation", "kinematics")
 add("omega**2 = omega0**2 + 2*alpha*theta", "rotation", "kinematics")
-# forces
-add("F = m*a", "force", "newton 2")
+
+# Forces, springs & inclined planes
+add("Fnet = m*a", "force", "newton 2")
 add("Fg = m*g", "force", "gravity")
 add("Ff = mu*Fn", "force", "friction")
-add("Fn = m * g * cos(theta)", "force", "normal")
 add("F = -k*(x - x0)", "force", "spring", "hooke")
-add("sum(F) = 0", "force", "equilibrium", "static")
-
-# Inclined plane
+add("F = -k*x", "force", "spring", "hooke")
 add("Fn = m*g*cos(theta)", "force", "inclined plane", "normal")
 add("Fg = m*g*sin(theta)", "force", "inclined plane", "parallel component")
 add("a = g*sin(theta)", "force", "inclined plane", "frictionless")
-add("a = g*(sin(theta)-mu*cos(theta))", "force", "inclined plane", "friction", "sliding down")
+add("a = g*(sin(theta) - mu*cos(theta))", "force", "inclined plane", "friction", "sliding down")
 
-# Springs
-add("F = -k*x", "force", "spring", "hooke")
+# Work, energy & power
+add("K = m*v**2/2", "energy", "kinetic")
+add("U = m*g*y", "energy", "gravitational potential")
 add("U = k*x**2/2", "energy", "spring", "elastic potential")
-
-# energy & work
-add("K = m*v**2/2", "energy", "kinetic")
-add("U = m*g*h", "energy", "potential")
-add("W = F*d*cos(theta)", "energy", "work")
-add("P = W/t", "energy", "power")
-add("W = K - K0", "energy", "work-energy theorem")
-add("W = F*d*cos(theta)", "energy", "constant force")
-add("P = F*v", "energy", "power", "instantaneous")
-add("K = m*v**2/2", "energy", "kinetic")
-add("U = k*x**2/2", "energy", "spring")
 add("E = K + U", "energy", "mechanical energy")
+add("W = F*d*cos(theta)", "energy", "work")
+add("W = K - K0", "energy", "work-energy theorem")
+add("P = W/t", "energy", "power", "average")
+add("P = F*v", "energy", "power", "instantaneous")
 add("K1 + U1 = K2 + U2", "energy", "conservation", "mechanical")
-add("eta = W/Q", "energy", "efficiency")
 
-# momentum
+# Momentum & collisions
 add("p_mom = m*v", "momentum", "linear momentum")
-add("J = F*dt", "momentum", "impulse", "constant force")
+add("J = F*dt", "momentum", "impulse")
 add("J = m*dv", "momentum", "impulse")
 add("m1*v1 + m2*v2 = m1*vf1 + m2*vf2", "momentum", "collision", "conservation")
-add("e = (v2-v1)/(u1-u2)", "momentum", "collision", "restitution")
-add("vf = (m1*v1+m2*v2)/(m1+m2)", "momentum", "collision", "plastic", "inelastic")
+add("vf = (m1*v1 + m2*v2)/(m1 + m2)", "momentum", "collision", "inelastic")
+add("e_rest = (vf2 - vf1)/(u1 - u2)", "momentum", "collision", "restitution")
 
-# rotation
+# Rotation & moment of inertia
 add("I = m*r**2", "rotation", "inertia", "hoop")
 add("I = m*r**2/2", "rotation", "inertia", "solid cylinder", "disc")
 add("I = 2*m*r**2/5", "rotation", "inertia", "solid sphere")
@@ -328,60 +335,55 @@ add("I = Icm + m*d**2", "rotation", "inertia", "parallel axis")
 add("tau = I*alpha", "rotation", "torque")
 add("tau = r*F*sin(theta)", "rotation", "torque")
 add("Lang = I*omega", "rotation", "angular momentum")
-add("K = I*omega**2/2", "rotation", "energy", "kinetic")
-add("v = omega*r", "rotation", "rolling")
-add("W = tau*theta", "rotation", "rotational work", "constant torque")
-add("P = tau*omega", "rotation", "rotational power")
+add("K = I*omega**2/2", "rotation", "energy", "rotational kinetic")
+add("v = omega*r", "rotation", "rolling", "no slipping")
 add("a = alpha*r", "rotation", "rolling", "no slipping")
 add("K = m*v**2/2 + I*omega**2/2", "rotation", "rolling", "total kinetic energy")
+add("W = tau*theta", "rotation", "rotational work")
+add("P = tau*omega", "rotation", "rotational power")
 
-# thermodynamics (extend as needed)
-add("dL = alpha_T*L0*dT", "thermo", "expansion")
+# Thermodynamics & ideal gas
+add("dL = alpha_T*L0*dT", "thermo", "expansion", "linear")
+add("L = L0*(1 + alpha_T*dT)", "thermo", "expansion", "linear")
+add("V = V0*(1 + 3*alpha_T*dT)", "thermo", "expansion", "volume")
 add("Q = m*c*dT", "thermo", "heat")
-add("Q = m*Lv", "thermo", "phase change")
+add("Q = m*Lv", "thermo", "phase change", "latent heat")
 add("P = kc*A*dT/d", "thermo", "conduction")
 add("p*V = n*R*T", "thermo", "ideal gas")
+add("p1*V1/T1 = p2*V2/T2", "thermo", "ideal gas", "combined gas law")
+add("p*V = p0*V0", "thermo", "ideal gas", "isothermal")
+add("W = p*(V - V0)", "thermo", "ideal gas", "isobaric", "work")
 add("v_rms = sqrt(3*R*T/M)", "thermo", "ideal gas", "molecule speed")
-add("Q = n*dof/2*R*dT", "thermo", "ideal gas", "heat capacity")
-add("dU = Q-W", "thermo", "first law", "internal energy")
+add("dU = n*dof/2*R*dT", "thermo", "ideal gas", "internal energy")
+add("dU = Q - W", "thermo", "first law", "internal energy")
 add("dU = n*Cv*dT", "thermo", "ideal gas", "internal energy")
 add("Q = n*Cv*dT", "thermo", "ideal gas", "constant volume")
 add("Q = n*Cp*dT", "thermo", "ideal gas", "constant pressure")
-add("Cp = Cv + Rgas", "thermo", "ideal gas", "mayer relation")
+add("Cp = Cv + R", "thermo", "ideal gas", "mayer relation")
 
-add("L = L0*(1+alpha_T*dT)", "thermo", "expansion")
-add("V = V0*(1+3*alpha_T*dT)", "thermo", "volume expansion")
-
-# Ideal gas processes
-add("p1*V1/T1 = p2*V2/T2", "thermo", "ideal gas", "combined gas law")
-add("p*V = n*R*T", "thermo", "ideal gas")
-add("p*V = p0*V0", "thermo", "isothermal")
-add("W = p*(V-V0)", "thermo", "isobaric", "work")
-
-# Entropy
+# Entropy & heat engines
 add("dS = Q/T", "thermo", "entropy", "reversible", "isothermal")
 add("dS = m*c*log(T/T0)", "thermo", "entropy", "constant heat capacity")
-add("dS = n*Cv*log(T/T0)+n*Rgas*log(V/V0)", "thermo", "entropy", "ideal gas")
-add("dS = n*Cp*log(T/T0)-n*Rgas*log(p/p0)", "thermo", "entropy", "ideal gas")
-
-# Heat engines
-add("eta = 1-Tc/Th", "thermo", "carnot", "efficiency")
-add("eta = W/Q", "thermo", "heat engine", "efficiency")
-add("W = Qh-Qc", "thermo", "heat engine", "work")
+add("dS = n*Cv*log(T/T0) + n*R*log(V/V0)", "thermo", "entropy", "ideal gas")
+add("dS = n*Cp*log(T/T0) - n*R*log(p/p0)", "thermo", "entropy", "ideal gas")
+add("eta = W/Qh", "thermo", "heat engine", "efficiency")
+add("eta = 1 - Tc/Th", "thermo", "carnot", "efficiency")
+add("W = Qh - Qc", "thermo", "heat engine", "work")
 add("Qh/Th = Qc/Tc", "thermo", "carnot", "entropy")
 
-# Gravitation
+# Gravitation & electrostatics
 add("Fg = G*m1*m2/r**2", "force", "gravitation", "newton")
 add("g = G*m/r**2", "force", "gravitation", "gravitational field")
 add("U = -G*m1*m2/r", "energy", "gravitation", "potential")
-
-# electromagnetism (extend as needed)
-add("F = q1*q2/(4*pi*eps0*r**2)", "electro", "coulomb")
+add("F = q1*q2/(4*pi*eps0*r**2)", "electro", "coulomb", "force")
 add("U = q1*q2/(4*pi*eps0*r)", "electro", "coulomb", "potential energy")
-add("E = q/(4*pi*eps0*r**2)", "electro", "field")
-add("F = q*E", "electro", "field", "force")
+add("E_field = q/(4*pi*eps0*r**2)", "electro", "field")
+add("F = q*E_field", "electro", "field", "force")
 
 # ---------- link formulas (only used when nothing else works) ----------
 add("K = U", "assumption", "energy conservation")
 add("K = W", "assumption", "work-energy theorem")
 add("Fn = Fg", "assumption", "flat surface")
+add("y = h", "assumption", "different heights are the same")
+
+print(solve("t", h=1.6, v0=4.2))
