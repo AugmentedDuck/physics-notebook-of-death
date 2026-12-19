@@ -1,6 +1,13 @@
 import numpy as np
 import sympy as sp
 import pint
+import re
+import uncertainties as unc
+import math
+import itertools
+from fractions import Fraction
+
+_UNC = re.compile(r"^\s*([-+\d.eE]+)\s*(?:\+-|\+/-|±)\s*([-+\d.eE]+)\s*(.*)$")
 
 ureg = pint.UnitRegistry()
 
@@ -118,7 +125,7 @@ SYM = {n: (d, u) for n, d, u in (l.split("|") for l in _SYM.strip().splitlines()
 ANGLES = {"theta"}
 
 CONST = {
-    "g": 9.81,
+    "g": 9.82,
     "G": 6.67430e-11,
     "R": 8.314, 
     "eps0": 8.854e-12, 
@@ -140,6 +147,42 @@ def _out(name, val, to):
         return ureg.Quantity(val, SYM[name][1]).to(to).magnitude
     
     return float(np.degrees(val)) if name in ANGLES else val
+
+def _parse(name, v):
+    """-> (SI nominal, SI error or 0)"""
+    if isinstance(v, unc.core.AffineScalarFunc):
+        n, s, unit = v.n, v.s, ""
+    elif isinstance(v, str) and (m := _UNC.match(v)):
+        n, s, unit = float(m[1]), float(m[2]), m[3].strip()
+    else:
+        return _si(name, v), 0
+    conv = (lambda x: _si(name, f"{x} {unit}")) if unit else (lambda x: _si(name, x))
+    nom = conv(n)
+    return nom, abs(conv(n + s) - nom)
+
+def _sf(v):
+    """Significant figures of an input (None if not meaningful, e.g. 0)."""
+    if isinstance(v, unc.core.AffineScalarFunc):
+        return None
+    s = (v.split()[0] if isinstance(v, str) else repr(v)).lstrip("+-")
+    s = re.split(r"[eE]", s)[0]
+    digits = s.replace(".", "").lstrip("0")
+    if "." not in s:
+        digits = digits.rstrip("0")   # trailing zeros in "100" aren't significant
+    return len(digits) or None
+
+def _round_sig(x, n):
+    if x == 0 or not math.isfinite(x):
+        return x
+    return round(x, n - 1 - math.floor(math.log10(abs(x))))
+
+def _round_unc(n, s):
+    """Round to 1 significant digit of the uncertainty (2 if it starts with 1)."""
+    if s == 0 or not math.isfinite(s) or not math.isfinite(n):
+        return unc.ufloat(n, s)
+    e = math.floor(math.log10(s))
+    p = -e + (1 if int(s / 10**e) == 1 else 0)
+    return unc.ufloat(round(n, p), round(s, p))
 
 FORMULAS = []
 
@@ -189,7 +232,7 @@ def _chain(target, si, allow_assumptions):
     need(target)
     return [(v, *steps[v][::2], vals[v]) for v in order]   # (var, formula, sols, chosen value)
 
-def solve(target, to=None, **known):
+def solve(target, to=None, sig=None, **known):
     """solve('t', v0='88 km/h', v=0, a=-8)  ->  picks a formula and solves for t.
     Unknown/None args are ignored. `to` converts the result, e.g. to='km/h'.
     
@@ -197,7 +240,9 @@ def solve(target, to=None, **known):
     'assumption' (e.g. K = U) are only used if no chain exists without them."""
 
     known = {k: v for k, v in known.items() if v is not None}
-    si = {k: _si(k, v) for k, v in known.items()}
+    parsed = {k: _parse(k, v) for k, v in known.items()}
+    si = {k: p[0] for k, p in parsed.items()}
+    err = {k: p[1] for k, p in parsed.items() if p[1] > 0}
 
     chain = _chain(target, si, False)
     assumed = False
@@ -215,7 +260,28 @@ def solve(target, to=None, **known):
         print("note: chain uses an assumption formula (e.g. energy conservation); check it applies")
 
     sols = chain[-1][2]
-    out = [_out(target, s, to) for s in sols]
+    if not err:
+        out = [_out(target, s, to) for s in sols]
+        n = sig or min([f for f in map(_sf, known.values()) if f] or [6])
+        out = [_round_sig(o, n) for o in out]
+        return out[0] if len(out) == 1 else out
+
+    keys = list(err)
+    args = [unc.ufloat(si[k], err[k]) for k in keys]
+
+    def rerun(i, *xs):
+        vals = {**si, **dict(zip(keys, xs))}
+        for v, f, _, _ in chain:
+            s = f.solve(v, vals)
+            if v == target:
+                return s[i] if i < len(s) else float("nan")
+            vals[v] = next((x for x in s if x >= 0), s[0])
+
+    out = []
+    for i in range(len(sols)):
+        r = unc.wrap(lambda *xs, i=i: rerun(i, *xs))(*args)
+        n = _out(target, r.n, to)
+        out.append(_round_unc(n, abs(_out(target, r.n + r.s, to) - n)))
     return out[0] if len(out) == 1 else out
 
 def find(*terms, **known):
@@ -243,6 +309,29 @@ def find(*terms, **known):
 def symbols():
     for n, (d, u) in SYM.items():
         print(f"{n:<8}{d:<45}{u}")
+
+def scales(target, *names, units=None, powers=(-2, -1, Fraction(-1, 2), 0, Fraction(1, 2), 1, 2)):
+    """scales('m', 'm','v','L','g','F', units={'g': 'm/s**2'})
+    target: unit string ('m' for length, 's' for time, ...). Prints primitive power-products of `names` with that dimension."""
+    units = {**{n: SYM[n][1] for n in SYM}, "g": "m/s**2", **(units or {})}
+
+    def dim(u):
+        d = ureg.Quantity(1, u).dimensionality
+        return np.array([float(d.get(k, 0)) for k in ("[mass]", "[length]", "[time]")])
+
+    D = np.array([dim(units[n]) for n in names])
+    goal = dim(target)
+
+    sols = set()
+    for e in itertools.product(powers, repeat=len(names)):
+        if any(e) and np.allclose(np.array(e, dtype=float) @ D, goal):
+            sols.add(e)
+
+    def primitive(e):
+        return not any(tuple(x / k for x in e) in sols for k in (2, 3))
+
+    for e in sorted(filter(primitive, sols), key=lambda e: sum(map(abs, e))):
+        print(" * ".join(f"{n}^{x}" if x != 1 else n for n, x in zip(names, e) if x))
 
 # Kinematics (1D & constant acceleration)
 add("v = dx / dt", "kinematics", "1D", "velocity")
@@ -360,6 +449,7 @@ add("dU = n*Cv*dT", "thermo", "ideal gas", "internal energy")
 add("Q = n*Cv*dT", "thermo", "ideal gas", "constant volume")
 add("Q = n*Cp*dT", "thermo", "ideal gas", "constant pressure")
 add("Cp = Cv + R", "thermo", "ideal gas", "mayer relation")
+add("p = F / A", "SI")
 
 # Entropy & heat engines
 add("dS = Q/T", "thermo", "entropy", "reversible", "isothermal")
@@ -385,3 +475,4 @@ add("K = U", "assumption", "energy conservation")
 add("K = W", "assumption", "work-energy theorem")
 add("Fn = Fg", "assumption", "flat surface")
 add("y = h", "assumption", "different heights are the same")
+add("A = (d/2)**2 * pi", "assumption", "area")
