@@ -657,7 +657,7 @@ def themal_expansion_3D(length = None, beta = None, temperature_change = None, e
 
     return sp.solve(eq, unknowns)
 
-def alpha_beta_ocnverter_thermal_expasion(alpha = None, beta = None):
+def alpha_beta_converter_thermal_expasion(alpha = None, beta = None):
     a, B = sp.symbols('a B')
 
     eq = sp.Eq(3 * a, B)
